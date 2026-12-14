@@ -1,0 +1,18 @@
+[Unit]
+Description=dop Shortcut Command Engine Web Server
+Documentation=https://github.com/dop-engine/dop
+After=network.target
+
+[Service]
+Type=simple
+Environment="DOP_HOME={{DOP_HOME}}"
+Environment="DOP_AUTH_TOKEN={{DOP_AUTH_TOKEN}}"
+Environment="PATH={{DOP_PATH}}"
+ExecStart={{DOP_BIN}} serve --home {{DOP_HOME}} --host {{DOP_HOST}} --port {{DOP_PORT}}
+Restart=on-failure
+RestartSec=3
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=default.target
