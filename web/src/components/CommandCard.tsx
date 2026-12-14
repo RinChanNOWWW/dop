@@ -1,13 +1,14 @@
 import {
+  Ban,
   CheckCircle2,
   Clock,
+  GripVertical,
   Layers,
   Loader2,
   Play,
   ShieldAlert,
   SlidersHorizontal,
   XCircle,
-  Ban,
 } from 'lucide-react'
 import type { Command, RunStatus } from '../types'
 import { canQuickRun, formatRelativeTime } from '../utils'
@@ -16,6 +17,13 @@ interface CommandCardProps {
   command: Command
   isStarting: boolean
   isRunningLive: boolean
+  draggableEnabled?: boolean
+  isDragging?: boolean
+  isDragOver?: boolean
+  onDragStart?: (e: React.DragEvent, cmd: Command) => void
+  onDragOver?: (e: React.DragEvent, cmd: Command) => void
+  onDrop?: (e: React.DragEvent, cmd: Command) => void
+  onDragEnd?: () => void
   onQuickRun: (cmd: Command) => void
   onOpenDetail: (cmd: Command) => void
   onInspectRun: (runId: string) => void
@@ -42,6 +50,7 @@ function StatusPill({ status, startedAt, onClick }: { status: RunStatus; started
   return (
     <button
       type="button"
+      draggable={false}
       onClick={(e) => {
         e.stopPropagation()
         onClick()
@@ -59,16 +68,27 @@ export function CommandCard({
   command,
   isStarting,
   isRunningLive,
+  draggableEnabled = false,
+  isDragging = false,
+  isDragOver = false,
+  onDragStart,
+  onDragOver,
+  onDrop,
+  onDragEnd,
   onQuickRun,
   onOpenDetail,
   onInspectRun,
 }: CommandCardProps) {
   const quickRunnable = canQuickRun(command)
-  const paramCount = command.params?.length || 0
   const stepCount = command.steps?.length || 0
   const busy = isStarting || isRunningLive
 
   const handleCardClick = () => {
+    onOpenDetail(command)
+  }
+
+  const handleActionClick = (e: React.MouseEvent) => {
+    e.stopPropagation()
     if (busy) {
       if (command.last_run) {
         onInspectRun(command.last_run.id)
@@ -86,6 +106,11 @@ export function CommandCard({
     <div
       role="button"
       tabIndex={0}
+      draggable={draggableEnabled}
+      onDragStart={(e) => draggableEnabled && onDragStart?.(e, command)}
+      onDragOver={(e) => draggableEnabled && onDragOver?.(e, command)}
+      onDrop={(e) => draggableEnabled && onDrop?.(e, command)}
+      onDragEnd={() => draggableEnabled && onDragEnd?.()}
       onClick={handleCardClick}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
@@ -93,22 +118,27 @@ export function CommandCard({
           handleCardClick()
         }
       }}
-      className={`group relative flex flex-col justify-between rounded-2xl border bg-white p-5 text-left transition-all duration-150 cursor-pointer select-none
+      className={`group relative flex flex-col justify-between rounded-2xl border bg-white p-5 text-left transition-all duration-150 select-none
         dark:bg-slate-900/90
+        ${draggableEnabled ? 'cursor-pointer' : 'cursor-pointer'}
         ${
-          busy
-            ? 'border-indigo-400/80 ring-2 ring-indigo-500/20 dark:border-indigo-500/70'
-            : 'border-slate-200/90 hover:border-indigo-300 hover:shadow-lg hover:shadow-indigo-500/8 hover:-translate-y-0.5 dark:border-slate-800 dark:hover:border-indigo-500/60 dark:hover:shadow-indigo-950/50'
+          isDragging
+            ? 'opacity-45 scale-[0.98] border-dashed border-indigo-400 dark:border-indigo-500 shadow-none'
+            : isDragOver
+              ? 'border-indigo-400 ring-2 ring-indigo-500/40 bg-indigo-50/25 dark:border-indigo-500 dark:bg-indigo-950/25'
+              : busy
+                ? 'border-indigo-400/80 ring-2 ring-indigo-500/20 dark:border-indigo-500/70'
+                : 'border-slate-200/90 hover:border-indigo-300 hover:shadow-lg hover:shadow-indigo-500/8 hover:-translate-y-0.5 dark:border-slate-800 dark:hover:border-indigo-500/60 dark:hover:shadow-indigo-950/50'
         }`}
     >
-      {/* Top Row: Icon + Group + Configure Action */}
+      {/* Top Row: Icon + Name + ID + Subtle Drag Handle */}
       <div>
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-lg shadow-inner dark:bg-slate-800/90 group-hover:bg-indigo-50 dark:group-hover:bg-indigo-950/60 transition-colors">
               {command.icon || '⚡'}
             </div>
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
                 <h3 className="truncate text-[15px] font-semibold text-slate-900 dark:text-slate-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
                   {command.name}
@@ -128,18 +158,14 @@ export function CommandCard({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation()
-              onOpenDetail(command)
-            }}
-            title="查看详情并自定义参数运行"
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200/90 bg-slate-50/80 px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 dark:border-slate-700/80 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:border-indigo-500/60 dark:hover:bg-indigo-950/60 dark:hover:text-indigo-300 cursor-pointer"
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5" />
-            <span>{paramCount > 0 ? '参数' : '详情'}</span>
-          </button>
+          {draggableEnabled && (
+            <span
+              title="拖拽调整卡片顺序"
+              className="mt-1 shrink-0 rounded-md p-1 text-slate-300 opacity-60 transition group-hover:opacity-100 group-hover:text-slate-400 dark:text-slate-600 dark:group-hover:text-slate-400 cursor-grab active:cursor-grabbing"
+            >
+              <GripVertical className="h-4 w-4" />
+            </span>
+          )}
         </div>
 
         {/* Description */}
@@ -183,13 +209,24 @@ export function CommandCard({
           )}
         </div>
 
-        <span
-          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-all ${
+        <button
+          type="button"
+          draggable={false}
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={handleActionClick}
+          title={
             busy
-              ? 'bg-indigo-600 text-white shadow-sm'
+              ? '查看当前运行日志'
               : quickRunnable
-                ? 'bg-slate-100 text-slate-700 group-hover:bg-indigo-600 group-hover:text-white group-hover:shadow-sm dark:bg-slate-800 dark:text-slate-200 dark:group-hover:bg-indigo-500'
-                : 'bg-amber-50 text-amber-700 group-hover:bg-amber-500 group-hover:text-white dark:bg-amber-950/60 dark:text-amber-300'
+                ? '使用默认参数直接运行'
+                : '存在必填参数，点击前往填写'
+          }
+          className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all active:scale-95 cursor-pointer ${
+            busy
+              ? 'bg-indigo-600 text-white shadow-sm hover:bg-indigo-500'
+              : quickRunnable
+                ? 'bg-indigo-50 text-indigo-700 hover:bg-indigo-600 hover:text-white hover:shadow-sm dark:bg-indigo-950/70 dark:text-indigo-300 dark:hover:bg-indigo-500 dark:hover:text-white'
+                : 'bg-amber-50 text-amber-700 hover:bg-amber-500 hover:text-white dark:bg-amber-950/60 dark:text-amber-300 dark:hover:bg-amber-500 dark:hover:text-white'
           }`}
         >
           {busy ? (
@@ -208,7 +245,7 @@ export function CommandCard({
               <span>填写参数</span>
             </>
           )}
-        </span>
+        </button>
       </div>
     </div>
   )

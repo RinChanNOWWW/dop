@@ -16,7 +16,7 @@ export function buildDefaultParamValues(params: Param[] = []): Record<string, un
       out[p.name] = p.default
     } else if (p.type === 'bool') {
       out[p.name] = false
-    } else if (p.type === 'enum' && p.options && p.options.length > 0) {
+    } else if (p.options && p.options.length > 0) {
       out[p.name] = p.options[0]
     } else {
       out[p.name] = ''

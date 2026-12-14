@@ -116,3 +116,51 @@ func TestServerAuthToken(t *testing.T) {
 		t.Fatalf("expected 200 with valid token, got %d", rec.Code)
 	}
 }
+
+func TestServerCommandOrderPersistence(t *testing.T) {
+	srv := setupTestServer(t, "")
+	h := srv.Handler()
+
+	for _, id := range []string{"alpha", "beta", "gamma"} {
+		body := `{"id":"` + id + `","name":"Cmd ` + id + `","description":"desc","steps":[{"run":"echo ok"}]}`
+		req := httptest.NewRequest(http.MethodPost, "/api/commands", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("create %s: status=%d", id, rec.Code)
+		}
+	}
+
+	// Save custom order: gamma, alpha, beta
+	orderReq := httptest.NewRequest(http.MethodPut, "/api/commands/order", strings.NewReader(`{"ids":["gamma","alpha","beta"]}`))
+	orderReq.Header.Set("Content-Type", "application/json")
+	orderRec := httptest.NewRecorder()
+	h.ServeHTTP(orderRec, orderReq)
+	if orderRec.Code != http.StatusOK {
+		t.Fatalf("PUT /api/commands/order failed: status=%d body=%s", orderRec.Code, orderRec.Body.String())
+	}
+
+	listRec := httptest.NewRecorder()
+	h.ServeHTTP(listRec, httptest.NewRequest(http.MethodGet, "/api/commands", nil))
+	if listRec.Code != http.StatusOK {
+		t.Fatalf("GET /api/commands failed: status=%d", listRec.Code)
+	}
+
+	var resp struct {
+		Commands []model.CommandSummary `json:"commands"`
+	}
+	if err := json.NewDecoder(listRec.Body).Decode(&resp); err != nil {
+		t.Fatalf("decode list: %v", err)
+	}
+	if len(resp.Commands) != 3 {
+		t.Fatalf("expected 3 commands, got %d", len(resp.Commands))
+	}
+	got := []string{resp.Commands[0].ID, resp.Commands[1].ID, resp.Commands[2].ID}
+	want := []string{"gamma", "alpha", "beta"}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("expected order %v, got %v", want, got)
+		}
+	}
+}

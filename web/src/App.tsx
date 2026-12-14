@@ -50,7 +50,16 @@ export default function App() {
   const [confirmCommand, setConfirmCommand] = useState<Command | null>(null)
   const [activeRunId, setActiveRunId] = useState<string | null>(null)
 
+  const [draggingId, setDraggingId] = useState<string | null>(null)
+  const [dragOverId, setDragOverId] = useState<string | null>(null)
+  const commandsRef = useRef<Command[]>([])
+  const dragDirtyRef = useRef(false)
+
   const searchRef = useRef<HTMLInputElement | null>(null)
+
+  useEffect(() => {
+    commandsRef.current = commands
+  }, [commands])
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
@@ -199,6 +208,63 @@ export default function App() {
       return
     }
     void executeRun(cmd.id, {})
+  }
+
+  const canDragCards = search.trim() === ''
+
+  const handleCardDragStart = (e: React.DragEvent, cmd: Command) => {
+    setDraggingId(cmd.id)
+    setDragOverId(null)
+    dragDirtyRef.current = false
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', cmd.id)
+  }
+
+  const handleCardDragOver = (e: React.DragEvent, target: Command) => {
+    e.preventDefault()
+    if (!draggingId || draggingId === target.id) return
+
+    const current = commandsRef.current
+    const fromIdx = current.findIndex((c) => c.id === draggingId)
+    const toIdx = current.findIndex((c) => c.id === target.id)
+    if (fromIdx < 0 || toIdx < 0) return
+
+    // Constrain drag reordering within the same group so group assignment stays clear.
+    const fromGroup = current[fromIdx].group || 'General'
+    const toGroup = current[toIdx].group || 'General'
+    if (fromGroup !== toGroup) return
+
+    e.dataTransfer.dropEffect = 'move'
+    setDragOverId(target.id)
+
+    const next = [...current]
+    const [moved] = next.splice(fromIdx, 1)
+    next.splice(toIdx, 0, moved)
+    commandsRef.current = next
+    dragDirtyRef.current = true
+    setCommands(next)
+  }
+
+  const persistCardOrder = () => {
+    if (!dragDirtyRef.current) return
+    dragDirtyRef.current = false
+    const orderedIds = commandsRef.current.map((c) => c.id)
+    api.saveCommandOrder(orderedIds).catch((err) => {
+      showToast('error', err instanceof Error ? err.message : '保存卡片排序失败')
+    })
+  }
+
+  const handleCardDrop = (e: React.DragEvent) => {
+    e.preventDefault()
+    setDraggingId(null)
+    setDragOverId(null)
+    persistCardOrder()
+  }
+
+  const handleCardDragEnd = () => {
+    setDraggingId(null)
+    setDragOverId(null)
+    persistCardOrder()
   }
 
   const handleUnlock = async (e: React.FormEvent) => {
@@ -407,7 +473,7 @@ export default function App() {
 
               <div className="hidden items-center gap-1.5 text-xs text-slate-400 lg:flex">
                 <Activity className="h-3.5 w-3.5" />
-                <span>单击卡片默认参数运行 · 点击「参数 / 详情」自定义运行</span>
+                <span>点击卡片查看详情 · 拖拽调整顺序 · 点击「一键运行」按默认参数执行</span>
               </div>
             </div>
 
@@ -452,6 +518,13 @@ export default function App() {
                           command={cmd}
                           isStarting={startingCmdIds.has(cmd.id)}
                           isRunningLive={liveCommandIds.has(cmd.id)}
+                          draggableEnabled={canDragCards}
+                          isDragging={draggingId === cmd.id}
+                          isDragOver={dragOverId === cmd.id && draggingId !== cmd.id}
+                          onDragStart={handleCardDragStart}
+                          onDragOver={handleCardDragOver}
+                          onDrop={handleCardDrop}
+                          onDragEnd={handleCardDragEnd}
                           onQuickRun={handleQuickRun}
                           onOpenDetail={setDetailCommand}
                           onInspectRun={(runId) => setActiveRunId(runId)}

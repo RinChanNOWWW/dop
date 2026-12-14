@@ -103,6 +103,11 @@ CREATE TABLE IF NOT EXISTS run_logs (
 );
 
 CREATE INDEX IF NOT EXISTS idx_run_logs_run ON run_logs(run_id, id);
+
+CREATE TABLE IF NOT EXISTS command_orders (
+	command_id TEXT PRIMARY KEY,
+	position INTEGER NOT NULL
+);
 `
 	if _, err := s.db.Exec(schema); err != nil {
 		return fmt.Errorf("migrate sqlite schema: %w", err)
@@ -364,6 +369,55 @@ func (s *Store) GetLogs(ctx context.Context, runID string, afterID int64) ([]mod
 		logs = append(logs, entry)
 	}
 	return logs, rows.Err()
+}
+
+// GetCommandOrders returns the saved display positions (command_id -> position) for dashboard cards.
+func (s *Store) GetCommandOrders(ctx context.Context) (map[string]int, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT command_id, position FROM command_orders`)
+	if err != nil {
+		return nil, fmt.Errorf("query command_orders: %w", err)
+	}
+	defer rows.Close()
+
+	orders := make(map[string]int)
+	for rows.Next() {
+		var id string
+		var pos int
+		if err := rows.Scan(&id, &pos); err != nil {
+			return nil, err
+		}
+		orders[id] = pos
+	}
+	return orders, rows.Err()
+}
+
+// SaveCommandOrders persists the full ordered list of command IDs atomically.
+func (s *Store) SaveCommandOrders(ctx context.Context, ids []string) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	if _, err := tx.ExecContext(ctx, `DELETE FROM command_orders`); err != nil {
+		return fmt.Errorf("clear command_orders: %w", err)
+	}
+
+	stmt, err := tx.PrepareContext(ctx, `INSERT OR REPLACE INTO command_orders (command_id, position) VALUES (?, ?)`)
+	if err != nil {
+		return fmt.Errorf("prepare insert command_orders: %w", err)
+	}
+	defer stmt.Close()
+
+	for i, id := range ids {
+		if id == "" {
+			continue
+		}
+		if _, err := stmt.ExecContext(ctx, id, i); err != nil {
+			return fmt.Errorf("insert command order %s: %w", id, err)
+		}
+	}
+	return tx.Commit()
 }
 
 func (s *Store) getRunSteps(ctx context.Context, runID string) ([]model.RunStep, error) {

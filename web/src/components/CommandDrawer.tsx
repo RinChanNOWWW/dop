@@ -16,6 +16,7 @@ import {
 import { api } from '../api'
 import type { Command, DryRunResult, Param, Run } from '../types'
 import { buildDefaultParamValues, formatDuration, formatRelativeTime } from '../utils'
+import { SelectDropdown } from './SelectDropdown'
 
 interface CommandDrawerProps {
   command: Command
@@ -432,38 +433,13 @@ function ParamField({
           </span>
           <span>{value ? '开启 (true)' : '关闭 (false)'}</span>
         </button>
-      ) : type === 'enum' && param.options && param.options.length <= 4 ? (
-        <div className="flex flex-wrap gap-2">
-          {param.options.map((opt) => {
-            const active = String(value) === opt
-            return (
-              <button
-                key={opt}
-                type="button"
-                onClick={() => onChange(opt)}
-                className={`rounded-xl border px-3.5 py-2 text-xs font-medium transition cursor-pointer ${
-                  active
-                    ? 'border-indigo-500 bg-indigo-600 text-white shadow-sm'
-                    : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                }`}
-              >
-                {opt}
-              </button>
-            )
-          })}
-        </div>
-      ) : type === 'enum' ? (
-        <select
+      ) : type === 'enum' || (param.options && param.options.length > 0) ? (
+        <SelectDropdown
           value={String(value ?? '')}
-          onChange={(e) => onChange(e.target.value)}
-          className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-        >
-          {(param.options || []).map((opt) => (
-            <option key={opt} value={opt}>
-              {opt}
-            </option>
-          ))}
-        </select>
+          options={param.options || []}
+          placeholder={param.placeholder || `选择 ${label}`}
+          onChange={(v) => onChange(v)}
+        />
       ) : type === 'secret' ? (
         <div className="relative">
           <input

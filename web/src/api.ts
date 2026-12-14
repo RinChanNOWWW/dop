@@ -61,6 +61,13 @@ export const api = {
     return request<{ commands: Command[]; workspace: string }>('/api/commands')
   },
 
+  saveCommandOrder(ids: string[]): Promise<{ status: string; count: number }> {
+    return request<{ status: string; count: number }>('/api/commands/order', {
+      method: 'PUT',
+      body: JSON.stringify({ ids }),
+    })
+  },
+
   getCommand(id: string): Promise<Command> {
     return request<Command>(`/api/commands/${encodeURIComponent(id)}`)
   },

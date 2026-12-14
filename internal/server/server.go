@@ -71,6 +71,7 @@ func New(ws *workspace.Workspace, repo *config.FileRepository, st *store.Store, 
 	// Commands
 	mux.HandleFunc("GET /api/commands", s.handleListCommands)
 	mux.HandleFunc("POST /api/commands", s.handleCreateCommand)
+	mux.HandleFunc("PUT /api/commands/order", s.handleSaveCommandOrder)
 	mux.HandleFunc("GET /api/commands/{id}", s.handleGetCommand)
 	mux.HandleFunc("DELETE /api/commands/{id}", s.handleDeleteCommand)
 	mux.HandleFunc("POST /api/commands/{id}/run", s.handleRunCommand)

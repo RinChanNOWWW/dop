@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"sort"
 	"strconv"
 	"time"
 
@@ -47,6 +48,26 @@ func (s *Server) handleListCommands(w http.ResponseWriter, r *http.Request) {
 		latest = map[string]*model.Run{}
 	}
 
+	orders, err := s.store.GetCommandOrders(r.Context())
+	if err != nil {
+		s.logger.Warn("failed to load command orders", "err", err)
+		orders = map[string]int{}
+	}
+
+	if len(orders) > 0 {
+		sort.SliceStable(commands, func(i, j int) bool {
+			pi, oki := orders[commands[i].ID]
+			pj, okj := orders[commands[j].ID]
+			if oki && okj {
+				return pi < pj
+			}
+			if oki != okj {
+				return oki
+			}
+			return false
+		})
+	}
+
 	summaries := make([]model.CommandSummary, 0, len(commands))
 	for _, cmd := range commands {
 		summaries = append(summaries, model.CommandSummary{
@@ -58,6 +79,29 @@ func (s *Server) handleListCommands(w http.ResponseWriter, r *http.Request) {
 	writeJSONResp(w, http.StatusOK, map[string]any{
 		"commands":  summaries,
 		"workspace": s.ws.Root,
+	})
+}
+
+func (s *Server) handleSaveCommandOrder(w http.ResponseWriter, r *http.Request) {
+	body, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "failed to read request body")
+		return
+	}
+	var payload struct {
+		IDs []string `json:"ids"`
+	}
+	if err := json.Unmarshal(body, &payload); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid JSON payload: expected {\"ids\": [...]}")
+		return
+	}
+	if err := s.store.SaveCommandOrders(r.Context(), payload.IDs); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSONResp(w, http.StatusOK, map[string]any{
+		"status": "saved",
+		"count":  len(payload.IDs),
 	})
 }
 
