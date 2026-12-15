@@ -1,4 +1,5 @@
 bin/
+/dist/
 /dop
 *.db
 *.db-shm
