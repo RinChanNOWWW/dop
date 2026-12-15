@@ -1,0 +1,17 @@
+{
+  "name": "dop · Shortcut Engine",
+  "short_name": "dop",
+  "description": "Local shortcut command automation engine",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b1120",
+  "theme_color": "#4f46e5",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

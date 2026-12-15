@@ -24,7 +24,7 @@ BIN_PATH := $(BIN_DIR)/$(BINARY_NAME)
 
 .PHONY: help build build-web build-go web-deps test vet fmt lint clean \
         dev-api dev-web install install-bin install-skill install-service \
-        uninstall uninstall-service
+        install-app uninstall uninstall-service uninstall-app
 
 help: ## Show available make targets
 	@echo "dop build & installation commands:"
@@ -88,6 +88,14 @@ install-service: ## Install & start background service (launchd on macOS / syste
 uninstall-service: ## Stop & remove background service
 	@chmod +x scripts/install-service.sh
 	@scripts/install-service.sh uninstall
+
+install-app: ## Create clickable desktop app shortcut (~/Applications/dop.app on macOS)
+	@chmod +x scripts/install-app.sh
+	@scripts/install-app.sh install --url "http://$(DOP_HOST):$(DOP_PORT)"
+
+uninstall-app: ## Remove desktop app shortcut
+	@chmod +x scripts/install-app.sh
+	@scripts/install-app.sh uninstall
 
 install: install-bin install-skill ## One-click install: build, install binary + skill + background service (SKIP_SERVICE=1 to skip service)
 	@if [ "$(SKIP_SERVICE)" != "1" ]; then \
