@@ -9,6 +9,7 @@ import (
 	"github.com/dop-engine/dop/internal/config"
 	"github.com/dop-engine/dop/internal/engine"
 	"github.com/dop-engine/dop/internal/store"
+	"github.com/dop-engine/dop/internal/version"
 	"github.com/dop-engine/dop/internal/workspace"
 	"github.com/spf13/cobra"
 )
@@ -91,9 +92,11 @@ func NewRootCmd() *cobra.Command {
 		Use:           "dop",
 		Short:         "Shortcut command automation engine (CLI + Web UI)",
 		Long:          "dop is a local shortcut command engine that lets you define, organize, and run multi-step shell workflows from both the CLI and an ergonomic Web UI.",
+		Version:       version.Full(),
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
+	root.SetVersionTemplate("{{.Version}}\n")
 
 	root.PersistentFlags().StringVar(&app.HomeDir, "home", "", "dop workspace directory (default $DOP_HOME or ~/.local/dop)")
 
