@@ -1,7 +1,7 @@
 BINARY_NAME := dop
 MODULE := github.com/dop-engine/dop
 
-VERSION ?= $(shell git describe --tags --dirty 2>/dev/null || echo "0.1.0")
+VERSION ?= $(shell git describe --tags --dirty 2>/dev/null || echo "0.1.1")
 COMMIT ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo "dev")
 BUILD_TIME ?= $(shell date -u '+%Y-%m-%dT%H:%M:%SZ')
 
